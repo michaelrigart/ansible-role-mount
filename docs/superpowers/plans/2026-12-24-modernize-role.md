@@ -51,8 +51,24 @@ CMD ["/sbin/init"]
 ```
 
 Started with `docker run -d --cap-add SYS_ADMIN --security-opt apparmor=unconfined --security-opt
-writable-cgroups=true --cgroupns private --tmpfs /run --tmpfs /run/lock`, and with `bash` as the
-command for the case without a running systemd. The checkout is mounted read-only.
+writable-cgroups=true --cgroupns private --tmpfs /run --tmpfs /run/lock`, and then used with `docker
+exec`. The case without a running systemd is one foreground `docker run --rm --cap-add SYS_ADMIN
+--security-opt apparmor=unconfined <image> bash <script>`. The checkout is mounted read-only.
+
+`/etc/fstab` and systemd's loaded units outlive a play. So every phase that must start clean (the
+failing test, the run of all cases, the revert check, the 2.16 run) gets a new container; only the
+second run of `tests/test.yml` reuses one, on purpose.
+
+The 2.16 run uses the Ubuntu image with one more layer, and first checks that `ansible --version`
+says 2.16:
+
+```dockerfile
+FROM mount-local:ubuntu2404
+RUN python3 -m venv /opt/ansible216 \
+ && /opt/ansible216/bin/pip install -q 'ansible-core==2.16.*' \
+ && /opt/ansible216/bin/ansible-galaxy collection install \
+      -p /usr/share/ansible/collections ansible.posix:==2.2.2
+```
 
 | Case | Passes when |
 |---|---|
@@ -61,7 +77,7 @@ command for the case without a running systemd. The checkout is mounted read-onl
 | `opts` changed from `size=1m` to `size=2m` | `findmnt` shows `size=2048k` |
 | `state: absent` | not mounted, not in `/etc/fstab` |
 | the five Review Focus cases | as stated there |
-| `tests/test.yml` with ansible-core 2.16 (Ubuntu only) | `failed=0` |
+| `tests/test.yml`, twice, with ansible-core 2.16 (Ubuntu only) | as the first two rows |
 
 ---
 
@@ -103,7 +119,7 @@ command for the case without a running systemd. The checkout is mounted read-onl
           - automount.status.LoadState == 'loaded'
 ```
 
-- [ ] **Step 3: See it fail** in both containers. Expected: the mounted entry is right, and the assert
+- [ ] **Step 3: See it fail** in a new container per system. Expected: the mounted entry is right, and the assert
   fails on `automount.status.LoadState == 'loaded'`.
 - [ ] **Step 4: Write the task.** `tasks/main.yml`: `ansible.posix.mount` with `path`, `src`,
   `fstype`, `opts`, `state`, `dump`, `passno`, `fstab` from the item, defaults as in Global
@@ -112,8 +128,9 @@ command for the case without a running systemd. The checkout is mounted read-onl
   order: `ansible.builtin.stat` on `/run/systemd/system`, registered as `mount_systemd_running`; then
   `ansible.builtin.systemd_service` with `daemon_reload: true`,
   `when: mount_systemd_running.stat.exists`.
-- [ ] **Step 6: Run every case of the local run** in both containers. Expected: all pass.
-- [ ] **Step 7: Revert check.** Without the `notify` line, Step 3's failure returns. Restore it.
+- [ ] **Step 6: Run every case of the local run** in new containers. Expected: all pass.
+- [ ] **Step 7: Revert check.** In new containers, on a copy without the `notify` line, Step 3's failure
+  returns.
 - [ ] **Step 8: Commit** `Use current module names and reload systemd after a change`.
 
 ### Task 2: Metadata, linter and README
@@ -130,9 +147,7 @@ command for the case without a running systemd. The checkout is mounted read-onl
   of `categories`; `min_ansible_version: "2.16"`; platforms Ubuntu `noble` and Debian `trixie`.
   `defaults/main.yml`: no blank line after `---`, a newline at the end.
 - [ ] **Step 4: Run `ansible-lint`.** Expected: exit 0, 0 failures, 0 warnings.
-- [ ] **Step 5: Check the install.** `git archive` the commit, install it with `ansible-galaxy role
-  install -r <file with src: file://…>`. Expected: exit 0, and `tests/roles/mount` is still a link.
-- [ ] **Step 6: Update `README.md`.** Keep its headings and add:
+- [ ] **Step 5: Update `README.md`.** Keep its headings and add:
   - **Requirements:** Ansible 2.16 or later; tested on Ubuntu 24.04 and Debian 13; the
     `ansible.posix` collection, which the `ansible` package includes and `ansible-core` does not:
     `ansible-galaxy collection install ansible.posix`.
@@ -142,6 +157,10 @@ command for the case without a running systemd. The checkout is mounted read-onl
   - **Tests:** the two `tests/test.yml` commands and `ansible-lint`; the test adds two mounts to
     `/etc/fstab`, so run it on a machine you can throw away.
   - The example play gets a name and block style; role name and variables as they are.
+- [ ] **Step 6: Check the install.** Stage everything, archive the staged tree (`git archive
+  --prefix=role/ $(git write-tree)`), and install it with `ansible-galaxy role install -r <file with
+  src: file://…>`. Expected: exit 0, the installed `meta/main.yml` is the new one, and
+  `tests/roles/mount` is still a link.
 - [ ] **Step 7: Commit** `Update the metadata and README and add the linter's settings`.
 
 ### Task 3: CI
@@ -153,7 +172,8 @@ command for the case without a running systemd. The checkout is mounted read-onl
 - [ ] **Step 1: Write the workflow.** Name `CI`; on `pull_request`; `permissions: contents: read`;
   `defaults.run.shell: bash` (which sets `pipefail`); one job on `ubuntu-24.04`. Steps: checkout with
   `persist-credentials: false`; setup-python with `python-version: "3.13"`; `pip install` of the two
-  pins; then, each piped to `tee -a "$RUNNER_TEMP/output.log"`:
+  pins; then, each with `2>&1 | tee -a "$RUNNER_TEMP/output.log"`, because Ansible writes its warnings
+  to stderr:
   1. `ansible-playbook -i tests/inventory tests/test.yml --syntax-check`
   2. `ansible-lint`
   3. `ansible-playbook -i tests/inventory tests/test.yml`
@@ -163,7 +183,8 @@ command for the case without a running systemd. The checkout is mounted read-onl
   and a last step: `! grep -F '[DEPRECATION WARNING]' "$RUNNER_TEMP/output.log"`.
 - [ ] **Step 2: Lint it.** `ansible-lint` covers the file. Expected: exit 0.
 - [ ] **Step 3: Check that the last step can fail.** In a container, run a scratch play that uses a
-  deprecated feature through the same `tee` and `grep`. Expected: the `grep` line exits 1.
+  deprecated feature through the same `2>&1 | tee -a` and `grep`. Expected: the play exits 0 and the
+  `grep` line exits 1.
 - [ ] **Step 4: Commit** `Run the syntax check, linter and role on every pull request`.
 
 ### Finish

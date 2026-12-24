@@ -1,7 +1,8 @@
 # Bring the mount role up to date with current Ansible
 
 **Status:** In progress
-**Sign-off:** pending
+**Sign-off:** Michael, 2026-12-24: "I follow your recommendations", asked with the exception for
+Python's `CryptographyDeprecationWarning`
 **Size:** about 110 lines of non-test code (added plus deleted), plus about 35 lines of test
 playbook. It rests on a scratch version of these files that passes the linter and the tests below.
 

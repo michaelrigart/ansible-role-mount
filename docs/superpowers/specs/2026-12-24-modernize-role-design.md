@@ -1,0 +1,144 @@
+# Bring the mount role up to date with current Ansible
+
+**Status:** In progress
+**Sign-off:** pending
+**Size:** about 110 lines of non-test code (added plus deleted), plus about 35 lines of test
+playbook. It rests on a scratch version of these files that passes the linter and the tests below.
+
+## Summary
+
+- **Goal.** The role uses current Ansible syntax and is checked on every pull request. Its variables
+  stay as they are.
+- **Done when.** It works on Ubuntu 24.04 and Debian 13, passes the syntax check and `ansible-lint`
+  without deprecation warnings, and GitHub Actions runs both on every PR.
+- **One behaviour change.** When the role changes something, it also makes systemd reload, so that
+  systemd sees the new `/etc/fstab`.
+- **CI also runs the role for real** on GitHub's Ubuntu 24.04 machine. Debian 13 is tested by hand
+  before the PR.
+- **Supported versions** in the Galaxy metadata become Ubuntu 24.04 and Debian 13 instead of "all".
+- **Four pinned tools,** in CI only.
+
+## Mandate
+
+- **Goal.** Bring the role up to date with ansible 14.2 / ansible-core 2.21 without changing its
+  variables.
+- **Done when.**
+  1. Every case under Tests passes on Ubuntu 24.04 and on Debian 13.
+  2. `ansible-playbook --syntax-check` and `ansible-lint` (profile `production`, strict) exit 0, and
+     no output contains `[DEPRECATION WARNING]`.
+  3. A GitHub Actions workflow runs 2 on every pull request, plus the test playbook on Ubuntu 24.04,
+     and it is green on this PR.
+  4. The README names the behaviour change, the supported versions and the needed collection.
+- **May touch.** Only the repository `michaelrigart/ansible-role-mount`, on `feat/modernize`. Not
+  `master`, not the forge's settings, not the sibling role repositories.
+- **Increments.** One.
+- **Dependencies.** Each was looked up at its registry, is the intended project, and is more than
+  seven days old. In CI:
+  - `actions/checkout` v7.0.1 (`3d3c42e5aac5ba805825da76410c181273ba90b1`),
+    https://github.com/actions/checkout
+  - `actions/setup-python` v7.1.0 (`6d4fd22b20465ccc0f7354476588e8df7c9ca0e0`),
+    https://github.com/actions/setup-python
+  - `ansible` 14.2.0, https://pypi.org/project/ansible/ (brings ansible-core 2.21 and the
+    `ansible.posix` collection)
+  - `ansible-lint` 26.11.1, https://pypi.org/project/ansible-lint/
+
+  For users of the role: the `ansible.posix` collection. It is not new, because the short name
+  `mount` already resolves to it, but the README does not say so today.
+- **Pre-authorised actions.** None.
+- **Decisions I expect to make without you.**
+  1. The linter reports something new: I change the code. I silence a rule only where it is wrong for
+     this role, on that one line, with the reason in the PR.
+  2. CI behaves differently from the local run: I change the workflow or the test, never what the
+     role does.
+  3. GitHub Actions turns out to be disabled for the repository: I park the switch for you and open
+     the PR with CI marked as not run.
+
+## What is there now
+
+Verified on 2026-12-24 in systemd containers of both systems, with ansible-core 2.21.7 on Ubuntu
+24.04 and 2.22.1 on Debian 13.
+
+- The unchanged role works: it mounts, remounts on changed options, removes, and changes nothing on a
+  second run.
+- **The gap.** systemd reads `/etc/fstab` only at boot and on a reload. After the role adds an entry
+  with `state: present` and `x-systemd.automount`, `systemctl show` reports its automount unit as
+  `not-found` until `systemctl daemon-reload`. `mount` itself prints a hint to do that reload, but the
+  module does not show it.
+- `ansible-lint` 26.11.1 reports 7 failures and 2 warnings: the removed `categories` key, unnamed
+  play, lower-case task name, a role named by path, and layout.
+- `tests/test.yml` names the role `../../ansible-role-mount`. In a checkout with any other folder name
+  that is another copy of the role, or none. It also mounts nothing, because `mount_devices` is empty.
+- There is no CI.
+
+## Design
+
+**Role files**
+
+- `tasks/main.yml`: `ansible.posix.mount` with `path:` in place of its alias `name:`. The variables
+  and their defaults stay. `loop: "{{ mount_devices | flatten(levels=1) }}"` replaces `with_items`;
+  the filter keeps a list of lists working, as `with_items` did. The task notifies the reload.
+- `handlers/main.yml` (new): two handlers that listen to one name, in this order.
+  1. Read the `service_mgr` fact. The role works today in a play with `gather_facts: false`, so it
+     cannot rely on facts being there.
+  2. `ansible.builtin.systemd_service` with `daemon_reload: true`, only when that fact is `systemd`.
+     A container or chroot without systemd is skipped instead of failing.
+- `meta/main.yml`: `galaxy_tags` in place of `categories`; platforms Ubuntu `noble` and Debian
+  `trixie`; `min_ansible_version: "2.16"`, the oldest version `ansible.posix` 2.2.2 accepts. Ansible
+  enforces neither. No `role_name` or `namespace`: the Galaxy name stays as it is.
+- `defaults/main.yml`: layout only.
+- `README.md`: supported versions, the `ansible.posix` requirement with its install command, the
+  systemd reload, and how to run the tests, with the warning that they change `/etc/fstab`.
+
+**Checks**
+
+- `tests/test.yml` uses the role as `mount`, found through a committed link `tests/roles/mount` to the
+  repository root, so it tests its own checkout whatever the folder is called. Installing the role
+  with `ansible-galaxy` from an archive that holds the link works.
+- `tests/inventory` sets `ansible_connection=local`, so the test needs no SSH to the machine itself.
+- `.ansible-lint` sets the `production` profile and strict mode, so a local run equals CI.
+- `.github/workflows/ci.yml` runs on `pull_request`, on `ubuntu-24.04`, with read-only permissions and
+  actions pinned by commit. One job, in order: install the two pinned packages, syntax check (fails on
+  `[DEPRECATION WARNING]`), lint, test playbook, test playbook again (fails unless `changed=0`).
+
+## Tests
+
+`tests/test.yml` runs with `gather_facts: false` and two tmpfs entries: one mounted with `size=1m`,
+and one `state: present` with `noauto,x-systemd.automount`. After the role it checks the results.
+
+| Case | Passes when | Where |
+|---|---|---|
+| Mounted entry | `findmnt` shows a tmpfs of 1024k | CI, both systems locally |
+| Automount entry | its systemd automount unit is loaded | CI, both systems locally |
+| Second run | the recap says `changed=0` and `failed=0` | CI, both systems locally |
+| Changed options, `absent`, nested list | remounted, unmounted, accepted | both systems locally |
+| ansible-core 2.16 | the test playbook passes | Ubuntu 24.04 locally |
+| No systemd running | the role succeeds and skips the reload | Debian 13 locally |
+
+Revert check: without the notification the automount case fails. Seen on both systems with the
+scratch version.
+
+The local runs use throwaway systemd containers; their commands and results go in the PR.
+
+## Rejected
+
+- **No reload, only a README note:** automount entries stay dead until a reboot.
+- **A reload as a task in place of a handler:** it must run on `is changed`, which the linter rejects,
+  and it repeats per use of the role in a play.
+- **`service_mgr | default('')` without reading the fact:** it silently skips the reload in a play
+  without facts.
+- **A Debian 13 job in CI:** it needs a systemd container with extra rights, for a role in which
+  nothing depends on the distribution.
+- **`src` and `fstype` optional for `state: absent`:** useful, but no OS change forces it.
+- **ansible 15 (ansible-core 2.22) in CI:** 14.2 is the version asked for.
+
+## Risks
+
+- **The reload runs at the end of the play's roles, not at once.** A later role in the same play that
+  needs an automount unit still has to flush handlers itself. The README says so.
+- **States that always report a change** (`remounted`, `ephemeral`) reload systemd on each run. A
+  reload restarts no service.
+- **The test changes the machine it runs on.** The README says to use a disposable one; GitHub's
+  machine is.
+- **Python's own notice.** ansible-core prints a `CryptographyDeprecationWarning` about its own SSH
+  code with the newest `cryptography`. It does not come from the role and does not count under Done
+  when 2.

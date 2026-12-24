@@ -148,7 +148,8 @@ RUN python3 -m venv /opt/ansible216 \
   `defaults/main.yml`: no blank line after `---`, a newline at the end.
 - [ ] **Step 4: Run `ansible-lint`.** Expected: exit 0, 0 failures, 0 warnings.
 - [ ] **Step 5: Update `README.md`.** Keep its headings and add:
-  - **Requirements:** Ansible 2.16 or later; tested on Ubuntu 24.04 and Debian 13; the
+  - **Requirements:** ansible-core 2.16.3 or later (older 2.16 releases crash while installing a role
+    that holds the test link); tested on Ubuntu 24.04 and Debian 13; the
     `ansible.posix` collection, which the `ansible` package includes and `ansible-core` does not:
     `ansible-galaxy collection install ansible.posix`.
   - **systemd:** when an entry changes something the role runs a daemon reload, if systemd is
@@ -159,8 +160,8 @@ RUN python3 -m venv /opt/ansible216 \
   - The example play gets a name and block style; role name and variables as they are.
 - [ ] **Step 6: Check the install.** Stage everything, archive the staged tree (`git archive
   --prefix=role/ $(git write-tree)`), and install it with `ansible-galaxy role install -r <file with
-  src: file://…>`. Expected: exit 0, the installed `meta/main.yml` is the new one, and
-  `tests/roles/mount` is still a link.
+  src: file://…>`, once with ansible 14.2.0 and once with ansible-core 2.16.3. Expected: exit 0 and
+  the new `meta/main.yml` on both; on 14.2.0 `tests/roles/mount` still points to `../..`.
 - [ ] **Step 7: Commit** `Update the metadata and README and add the linter's settings`.
 
 ### Task 3: CI
@@ -181,7 +182,9 @@ RUN python3 -m venv /opt/ansible216 \
      that file
 
   and a last step: `! grep -F '[DEPRECATION WARNING]' "$RUNNER_TEMP/output.log"`.
-- [ ] **Step 2: Lint it.** `ansible-lint` covers the file. Expected: exit 0.
+- [ ] **Step 2: Lint it.** Expected: exit 0. This checks the file's layout only: `ansible-lint` accepts a
+  misspelled workflow key. The proof that the workflow works is its green run on the PR. If Actions
+  cannot run there, the PR says that the workflow is untested.
 - [ ] **Step 3: Check that the last step can fail.** In a container, run a scratch play that uses a
   deprecated feature through the same `2>&1 | tee -a` and `grep`. Expected: the play exits 0 and the
   `grep` line exits 1.
@@ -190,5 +193,6 @@ RUN python3 -m venv /opt/ansible216 \
 ### Finish
 
 - [ ] The full local run, the syntax check and `ansible-lint` on the final commit; the final branch
-  review and the pre-merge review; the PR; CI green on it. Set the spec to `Implemented` and mark this
+  review and the pre-merge review; the PR, with the local runs' commands and results; CI green on it.
+  Set the spec to `Implemented` and mark this
   plan completed, both citing the PR.

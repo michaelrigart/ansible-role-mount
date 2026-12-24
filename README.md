@@ -62,8 +62,9 @@ Example Playbook
 Tests
 -----
 
-The first command runs the role in throwaway containers and needs Docker. The linter needs the
-packages in `tests/requirements.txt`.
+The first command runs the role in throwaway containers and needs Docker 28 or later. Do not run
+`tests/cases.sh` or the playbooks in `tests/` directly on a machine you want to keep: they change
+`/etc/fstab` and mount devices. The linter needs the packages in `tests/requirements.txt`.
 
 ```shell
 tests/run.sh debian:13   # or ubuntu:24.04

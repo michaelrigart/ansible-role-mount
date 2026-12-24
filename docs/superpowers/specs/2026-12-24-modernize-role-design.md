@@ -162,7 +162,8 @@ beside a job that runs the role on both systems. This role now does the same:
   start the unit. The README says so.
 - **States that always report a change** (`remounted`, `ephemeral`) reload systemd on each run. A
   reload restarts no service.
-- **The test changes the machine it runs on.** `tests/run.sh` runs it in throwaway containers.
+- **The test changes the machine it runs on.** `tests/run.sh` runs it in throwaway containers,
+  and the README warns against running the scripts and playbooks behind it directly.
 - **Python's own notice.** ansible-core prints a `CryptographyDeprecationWarning` about its own SSH
   code with the newest `cryptography`. CI will show it. Hiding it, or pinning an older
   `cryptography`, would only quiet the log.

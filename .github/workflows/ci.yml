@@ -12,7 +12,8 @@ defaults:
     shell: bash
 
 jobs:
-  test:
+  lint:
+    name: Syntax check and lint
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -22,20 +23,29 @@ jobs:
         with:
           python-version: "3.13"
       - name: Install Ansible and the linter
-        run: pip install ansible==14.2.0 ansible-lint==26.11.1
+        run: pip install --requirement tests/requirements.txt
       - name: Check the syntax
         run: |
-          ansible-playbook -i tests/inventory tests/test.yml --syntax-check 2>&1 \
+          ansible-playbook -i tests/inventory --syntax-check tests/test.yml tests/role.yml 2>&1 \
             | tee -a "$RUNNER_TEMP/output.log"
       - name: Lint
         run: ansible-lint 2>&1 | tee -a "$RUNNER_TEMP/output.log"
-      - name: Run the role
-        run: ansible-playbook -i tests/inventory tests/test.yml 2>&1 | tee -a "$RUNNER_TEMP/output.log"
-      - name: Run the role again and expect no changes
-        run: |
-          ansible-playbook -i tests/inventory tests/test.yml 2>&1 \
-            | tee "$RUNNER_TEMP/second.log" | tee -a "$RUNNER_TEMP/output.log"
-          grep -E 'changed=0 .*failed=0' "$RUNNER_TEMP/second.log"
       - name: Expect no Ansible deprecation warnings
         run: |
           ! grep -F '[DEPRECATION WARNING]' "$RUNNER_TEMP/output.log"
+
+  role:
+    name: Run on ${{ matrix.image }}
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        image:
+          - ubuntu:24.04
+          - debian:13
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Run the role
+        run: tests/run.sh ${{ matrix.image }}

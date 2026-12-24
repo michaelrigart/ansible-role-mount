@@ -12,7 +12,8 @@ playbook. It rests on a scratch version of these files that passes the linter an
 - **Done when.** The role works on Ubuntu 24.04 and Debian 13, passes the syntax check and
   `ansible-lint` without deprecation warnings, and GitHub Actions runs both on every PR.
 - **One behaviour change.** After a change the role reloads systemd, so it sees the new `/etc/fstab`.
-- **CI also runs the role for real** on Ubuntu 24.04. Debian 13 is tested by hand before the PR.
+- **CI also runs the role for real** on Ubuntu 24.04 and Debian 13 (Debian 13 was added after
+  sign-off, see "Changed after sign-off").
 - **Galaxy metadata** lists Ubuntu 24.04 and Debian 13 instead of "all". CI uses four pinned tools.
 - **One notice stays.** Python prints a `CryptographyDeprecationWarning` about ansible-core's own
   code. The role cannot fix it, so "no deprecation warnings" means Ansible's own.
@@ -98,10 +99,13 @@ Verified on 2026-12-24 in systemd containers of both systems, with ansible-core 
   with `ansible-galaxy` from an archive that holds the link works.
 - `tests/inventory` sets `ansible_connection=local`, so the test needs no SSH to the machine itself.
 - `.ansible-lint` sets the `production` profile and strict mode, so a local run equals CI.
+- `tests/requirements.txt` holds the two Python pins. `tests/Dockerfile` builds a systemd container
+  with them. `tests/run.sh <image>` starts it and runs `tests/cases.sh` inside, once with systemd
+  running and once without. CI and a developer use the same command.
 - `.github/workflows/ci.yml` runs on `pull_request`, on `ubuntu-24.04`, with read-only permissions and
-  actions pinned by commit. One job, in order: install the two pinned packages, syntax check, lint,
-  test playbook, test playbook again (fails unless `changed=0`), and a last step that fails when any
-  of that output holds `[DEPRECATION WARNING]`.
+  actions pinned by commit. The job `lint` installs the pins, checks the syntax, lints, and fails on
+  `[DEPRECATION WARNING]`. The job `role` runs `tests/run.sh` on each of the two images, which fails on
+  that warning too.
 
 ## Tests
 
@@ -110,17 +114,33 @@ and one `state: present` with `noauto,x-systemd.automount`. After the role it ch
 
 | Case | Passes when | Where |
 |---|---|---|
-| Mounted entry | `findmnt` shows a tmpfs of 1024k | CI, both systems locally |
-| Automount entry | its systemd automount unit is loaded, and nothing is mounted there | CI, both systems locally |
-| Second run | the recap says `changed=0` and `failed=0` | CI, both systems locally |
-| Changed options, `absent`, nested list | remounted, unmounted, accepted | both systems locally |
+| Mounted entry | `findmnt` shows a tmpfs of 1024k | CI, both systems |
+| Automount entry | its systemd automount unit is loaded, and nothing is mounted there | CI, both systems |
+| Second run | the recap says `changed=0` and `failed=0` | CI, both systems |
+| Changed options, `absent`, no devices, own `fstab`, check mode | as their names say | CI, both systems |
+| Nested list, empty (null) entry | accepted, refused | CI, both systems |
+| A play with its own `Reload systemd` handler | that handler does not run | CI, both systems |
+| systemd installed as init but not running | the role succeeds and skips the reload | CI, both systems |
 | ansible-core 2.16 | the test playbook passes | Ubuntu 24.04 locally; 2.16 lacks Python 3.13 support |
-| systemd installed as init but not running | the role succeeds and skips the reload | both systems locally |
 
-Revert check: without the notification the automount case fails. Seen on both systems with the
-scratch version.
+Revert check: without the notification the automount case fails. The nested, empty, handler and
+not-running cases each fail on a copy of the role without the code they cover.
 
-The local runs use throwaway systemd containers; their commands and results go in the PR.
+## Changed after sign-off
+
+Michael, 2026-12-24, in this line's session with the pull request open: "all other roles have this as
+well in the ci, so it would be great if all roles are tested equally". The signed design had one CI
+job, on Ubuntu 24.04 only, and the other cases ran only locally. Most sibling roles have a lint job
+beside a job that runs the role on both systems. This role now does the same:
+
+- CI has a job for the syntax check and the linter, and one that runs `tests/run.sh` on `ubuntu:24.04`
+  and on `debian:13`. The Ubuntu run moves from GitHub's machine itself into a container on it.
+- Every case under Tests except ansible-core 2.16 is in the repository and runs in CI.
+- **New dependencies, for CI only:** the official Docker Hub images `ubuntu:24.04` and `debian:13`, with
+  `systemd`, `systemd-sysv`, `mount`, `sudo`, `ca-certificates` and `python3-venv` from their own
+  archives. They follow the tag, not a digest. The container gets `SYS_ADMIN`, writable cgroups and no
+  AppArmor profile, because the tests mount and systemd runs inside. It gets no secret, and the
+  workflow's token can only read.
 
 ## Rejected
 
@@ -132,8 +152,6 @@ The local runs use throwaway systemd containers; their commands and results go i
 - **The `service_mgr` fact in place of the `/run/systemd/system` check:** it says `systemd` when
   systemd is only installed, and the reload then fails (reproduced in a container). In a play without
   facts it is undefined.
-- **A Debian 13 job in CI:** it needs a systemd container with extra rights, for a role in which
-  nothing depends on the distribution.
 - **`src` and `fstype` optional for `state: absent`:** useful, but no OS change forces it.
 - **ansible 15 (ansible-core 2.22) in CI:** 14.2 is the version asked for.
 
@@ -144,8 +162,7 @@ The local runs use throwaway systemd containers; their commands and results go i
   start the unit. The README says so.
 - **States that always report a change** (`remounted`, `ephemeral`) reload systemd on each run. A
   reload restarts no service.
-- **The test changes the machine it runs on.** The README says to use a disposable one; GitHub's
-  machine is.
+- **The test changes the machine it runs on.** `tests/run.sh` runs it in throwaway containers.
 - **Python's own notice.** ansible-core prints a `CryptographyDeprecationWarning` about its own SSH
   code with the newest `cryptography`. CI will show it. Hiding it, or pinning an older
   `cryptography`, would only quiet the log.

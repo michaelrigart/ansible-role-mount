@@ -1,0 +1,11 @@
+---
+- name: Apply the mount role to the given devices
+  hosts: all
+  become: true
+  gather_facts: false
+  handlers:
+    - name: Reload systemd
+      ansible.builtin.fail:
+        msg: The role notified a handler of the play
+  roles:
+    - role: mount

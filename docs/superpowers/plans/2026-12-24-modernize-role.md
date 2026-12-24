@@ -4,6 +4,7 @@
 > does them in order (superpowers:executing-plans). Steps use checkbox (`- [ ]`) syntax.
 
 **Status:** Completed in https://github.com/michaelrigart/ansible-role-mount/pull/5. Do not run it again.
+CI and the local run changed after it: see "Changed after sign-off" in the spec.
 
 **Goal:** Current Ansible syntax, a systemd reload after a change, a test that really mounts, and CI.
 

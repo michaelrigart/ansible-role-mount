@@ -62,12 +62,11 @@ Example Playbook
 Tests
 -----
 
-The test adds two entries to `/etc/fstab` and mounts one of them, so run it on a machine you can
-throw away:
+The first command runs the role in throwaway containers and needs Docker. The linter needs the
+packages in `tests/requirements.txt`.
 
 ```shell
-ansible-playbook -i tests/inventory tests/test.yml --syntax-check
-ansible-playbook -i tests/inventory tests/test.yml
+tests/run.sh debian:13   # or ubuntu:24.04
 ansible-lint
 ```
 

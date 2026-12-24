@@ -63,7 +63,8 @@ Verified on 2026-12-24 in systemd containers of both systems, with ansible-core 
 - **The gap.** systemd reads `/etc/fstab` only at boot and on a reload. After the role adds an entry
   with `state: present` and `x-systemd.automount`, `systemctl show` reports its automount unit as
   `not-found` until `systemctl daemon-reload`. `mount` itself prints a hint to do that reload, but the
-  module does not show it.
+  module does not show it. The reload makes the unit `loaded`, not active: it still has to be started,
+  or the machine rebooted (measured on Debian 13 during the build).
 - `ansible-lint` 26.11.1 reports 7 failures and 2 warnings: the removed `categories` key, unnamed
   play, lower-case task name, a role named by path, and layout.
 - `tests/test.yml` names the role `../../ansible-role-mount`. In a checkout with any other folder name
@@ -75,9 +76,10 @@ Verified on 2026-12-24 in systemd containers of both systems, with ansible-core 
 **Role files**
 
 - `tasks/main.yml`: `ansible.posix.mount` with `path:` in place of its alias `name:`. The variables
-  and their defaults stay. `loop: "{{ mount_devices | flatten(levels=1) }}"` replaces `with_items`;
-  the filter keeps a list of lists working, as `with_items` did. The task notifies the reload.
-- `handlers/main.yml` (new): two handlers that listen to one name, in this order.
+  and their defaults stay. `loop: "{{ mount_devices | flatten(levels=1, skip_nulls=false) }}"`
+  replaces `with_items`; the filter keeps a list of lists working and an empty (null) entry failing,
+  as `with_items` did. The task notifies the reload.
+- `handlers/main.yml` (new): two handlers that listen to one name of the role's own, in this order.
   1. Check whether `/run/systemd/system` exists, systemd's own test for "is it running". It needs no
      facts, so a play with `gather_facts: false` keeps working.
   2. `ansible.builtin.systemd_service` with `daemon_reload: true`, only when it exists. A container
@@ -109,7 +111,7 @@ and one `state: present` with `noauto,x-systemd.automount`. After the role it ch
 | Case | Passes when | Where |
 |---|---|---|
 | Mounted entry | `findmnt` shows a tmpfs of 1024k | CI, both systems locally |
-| Automount entry | its systemd automount unit is loaded | CI, both systems locally |
+| Automount entry | its systemd automount unit is loaded, and nothing is mounted there | CI, both systems locally |
 | Second run | the recap says `changed=0` and `failed=0` | CI, both systems locally |
 | Changed options, `absent`, nested list | remounted, unmounted, accepted | both systems locally |
 | ansible-core 2.16 | the test playbook passes | Ubuntu 24.04 locally; 2.16 lacks Python 3.13 support |
@@ -122,9 +124,11 @@ The local runs use throwaway systemd containers; their commands and results go i
 
 ## Rejected
 
-- **No reload, only a README note:** automount entries stay dead until a reboot.
+- **No reload, only a README note:** a play cannot start a new automount, because systemd does not
+  know it before a reboot.
 - **A reload as a task in place of a handler:** it must run on `is changed`, which the linter rejects,
   and it repeats per use of the role in a play.
+- **Starting the automount as well:** a second behaviour change. The README shows how a play does it.
 - **The `service_mgr` fact in place of the `/run/systemd/system` check:** it says `systemd` when
   systemd is only installed, and the reload then fails (reproduced in a container). In a play without
   facts it is undefined.
@@ -136,8 +140,8 @@ The local runs use throwaway systemd containers; their commands and results go i
 ## Risks
 
 - **The reload runs after the play's roles and tasks, not at once.** A later role, or a task under
-  `tasks`, that needs an automount unit has to flush handlers first (`meta: flush_handlers`). The
-  README says so.
+  `tasks`, that needs an automount unit has to flush handlers first (`meta: flush_handlers`) and then
+  start the unit. The README says so.
 - **States that always report a change** (`remounted`, `ephemeral`) reload systemd on each run. A
   reload restarts no service.
 - **The test changes the machine it runs on.** The README says to use a disposable one; GitHub's

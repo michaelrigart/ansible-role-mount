@@ -17,8 +17,8 @@
   roles:
     - role: mount
   post_tasks:
-    - name: Read the mounted filesystem
-      ansible.builtin.command: findmnt --noheadings --output FSTYPE,OPTIONS /mnt/role_test
+    - name: Read the mounted filesystems
+      ansible.builtin.command: findmnt --noheadings --list --types tmpfs --output TARGET,OPTIONS
       changed_when: false
       register: mounted
     - name: Read the automount unit
@@ -28,5 +28,6 @@
     - name: Check that both entries took effect
       ansible.builtin.assert:
         that:
-          - mounted.stdout is match('tmpfs .*size=1024k')
+          - mounted.stdout is search('/mnt/role_test .*size=1024k')
+          - "'/mnt/role_test_auto' not in mounted.stdout"
           - automount.status.LoadState == 'loaded'

@@ -9,5 +9,5 @@
     dump: "{{ item.dump | default('0') }}"
     passno: "{{ item.passno | default('0') }}"
     fstab: "{{ item.fstab | default('/etc/fstab') }}"
-  loop: "{{ mount_devices | flatten(levels=1) }}"
-  notify: Reload systemd
+  loop: "{{ mount_devices | flatten(levels=1, skip_nulls=false) }}"
+  notify: mount_fstab_changed

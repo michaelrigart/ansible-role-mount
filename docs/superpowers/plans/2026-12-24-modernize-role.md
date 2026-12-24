@@ -193,5 +193,6 @@ RUN python3 -m venv /opt/ansible216 \
 ### Finish
 
 - [x] The full local run, the syntax check and `ansible-lint` on the final commit; the final branch
-  review and the pre-merge review; the PR, with the local runs' commands and results; CI green on it.
-  Set the spec to `Implemented` and mark this plan completed, both citing the PR.
+  review and the pre-merge review; the PR, with the local runs' commands and results. The CI result
+  is on the PR, not here. Set the spec to `Implemented` and mark this plan completed, both citing the
+  PR.

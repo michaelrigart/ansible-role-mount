@@ -34,12 +34,18 @@ systemd
 systemd reads `/etc/fstab` only at boot and on a reload. When the role changes something, it
 therefore runs a daemon reload, if systemd is running on the host.
 
-The reload is a handler, so it runs after the roles and tasks of the play. If a later role or task in
-the same play needs a new automount unit, flush the handlers first:
+The reload is a handler, so it runs after the roles and tasks of the play. It makes a new automount
+(`x-systemd.automount`) known to systemd but does not start it; the next boot does. To use one
+earlier, for example for `/mnt/files`:
 
 ```yaml
 - name: Reload systemd now
   ansible.builtin.meta: flush_handlers
+
+- name: Start the automount
+  ansible.builtin.systemd_service:
+    name: mnt-files.automount
+    state: started
 ```
 
 Example Playbook

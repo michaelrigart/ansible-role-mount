@@ -1,0 +1,51 @@
+---
+name: CI
+
+on:
+  pull_request:
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  lint:
+    name: Syntax check and lint
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.13"
+      - name: Install Ansible and the linter
+        run: pip install --requirement tests/requirements.txt
+      - name: Check the syntax
+        run: |
+          ansible-playbook -i tests/inventory --syntax-check tests/test.yml tests/role.yml 2>&1 \
+            | tee -a "$RUNNER_TEMP/output.log"
+      - name: Lint
+        run: ansible-lint 2>&1 | tee -a "$RUNNER_TEMP/output.log"
+      - name: Expect no Ansible deprecation warnings
+        run: |
+          ! grep -F '[DEPRECATION WARNING]' "$RUNNER_TEMP/output.log"
+
+  role:
+    name: Run on ${{ matrix.image }}
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        image:
+          - ubuntu:24.04
+          - debian:13
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Run the role
+        run: tests/run.sh ${{ matrix.image }}

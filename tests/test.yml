@@ -1,3 +1,33 @@
-- hosts: all
+---
+- name: Test the mount role
+  hosts: all
+  become: true
+  gather_facts: false
+  vars:
+    mount_devices:
+      - name: /mnt/role_test
+        src: tmpfs
+        fstype: tmpfs
+        opts: size=1m
+      - name: /mnt/role_test_auto
+        src: tmpfs
+        fstype: tmpfs
+        opts: noauto,x-systemd.automount
+        state: present
   roles:
-    - { role: ../../ansible-role-mount, become: true }
+    - role: mount
+  post_tasks:
+    - name: Read the mounted filesystems
+      ansible.builtin.command: findmnt --noheadings --list --output TARGET,FSTYPE,OPTIONS
+      changed_when: false
+      register: mounted
+    - name: Read the automount unit
+      ansible.builtin.systemd_service:
+        name: mnt-role_test_auto.automount
+      register: automount
+    - name: Check that both entries took effect
+      ansible.builtin.assert:
+        that:
+          - mounted.stdout is search('/mnt/role_test +tmpfs .*size=1024k')
+          - "'/mnt/role_test_auto' not in mounted.stdout"
+          - automount.status.LoadState == 'loaded'

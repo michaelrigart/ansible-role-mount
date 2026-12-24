@@ -1,13 +1,13 @@
 ---
-
-- name: ensure devices mounted
-  mount:
-    name: '{{ item.name }}'
-    src: '{{ item.src }}'
-    fstype: '{{ item.fstype }}'
-    opts: '{{ item.opts  | default("defaults") }}'
-    state: '{{ item.state  | default("mounted")  }}'
-    dump: '{{ item.dump | default("0") }}'
-    passno: '{{ item.passno | default("0") }}'
-    fstab: '{{ item.fstab | default("/etc/fstab") }}'
-  with_items: '{{ mount_devices }}'
+- name: Ensure devices are mounted
+  ansible.posix.mount:
+    path: "{{ item.name }}"
+    src: "{{ item.src }}"
+    fstype: "{{ item.fstype }}"
+    opts: "{{ item.opts | default('defaults') }}"
+    state: "{{ item.state | default('mounted') }}"
+    dump: "{{ item.dump | default('0') }}"
+    passno: "{{ item.passno | default('0') }}"
+    fstab: "{{ item.fstab | default('/etc/fstab') }}"
+  loop: "{{ mount_devices | flatten(levels=1, skip_nulls=false) }}"
+  notify: mount_fstab_changed

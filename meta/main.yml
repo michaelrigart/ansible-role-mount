@@ -4,15 +4,14 @@ galaxy_info:
   description: An ansible role for mounting devices
   company: Netronix.be
   license: GPLv3
-  min_ansible_version: 2.2
+  min_ansible_version: "2.16"
   platforms:
     - name: Ubuntu
       versions:
-        - all
+        - noble
     - name: Debian
       versions:
-        - all
-  categories:
+        - trixie
+  galaxy_tags:
     - system
 dependencies: []
-

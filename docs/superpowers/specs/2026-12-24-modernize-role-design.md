@@ -7,25 +7,24 @@ playbook. It rests on a scratch version of these files that passes the linter an
 
 ## Summary
 
-- **Goal.** The role uses current Ansible syntax and is checked on every pull request. Its variables
-  stay as they are.
-- **Done when.** It works on Ubuntu 24.04 and Debian 13, passes the syntax check and `ansible-lint`
-  without deprecation warnings, and GitHub Actions runs both on every PR.
-- **One behaviour change.** When the role changes something, it also makes systemd reload, so that
-  systemd sees the new `/etc/fstab`.
-- **CI also runs the role for real** on GitHub's Ubuntu 24.04 machine. Debian 13 is tested by hand
-  before the PR.
-- **Supported versions** in the Galaxy metadata become Ubuntu 24.04 and Debian 13 instead of "all".
-- **Four pinned tools,** in CI only.
+- **Goal.** Current Ansible syntax, checked on every pull request; the variables stay as they are.
+- **Done when.** The role works on Ubuntu 24.04 and Debian 13, passes the syntax check and
+  `ansible-lint` without deprecation warnings, and GitHub Actions runs both on every PR.
+- **One behaviour change.** After a change the role reloads systemd, so it sees the new `/etc/fstab`.
+- **CI also runs the role for real** on Ubuntu 24.04. Debian 13 is tested by hand before the PR.
+- **Galaxy metadata** lists Ubuntu 24.04 and Debian 13 instead of "all". CI uses four pinned tools.
+- **One notice stays.** Python prints a `CryptographyDeprecationWarning` about ansible-core's own
+  code. The role cannot fix it, so "no deprecation warnings" means Ansible's own.
 
 ## Mandate
 
 - **Goal.** Bring the role up to date with ansible 14.2 / ansible-core 2.21 without changing its
   variables.
 - **Done when.**
-  1. Every case under Tests passes on Ubuntu 24.04 and on Debian 13.
+  1. Every case under Tests passes, on the systems its row names.
   2. `ansible-playbook --syntax-check` and `ansible-lint` (profile `production`, strict) exit 0, and
-     no output contains `[DEPRECATION WARNING]`.
+     neither they nor the test playbook print Ansible's `[DEPRECATION WARNING]`. Python's notice
+     about ansible-core's own code (see Risks) does not count.
   3. A GitHub Actions workflow runs 2 on every pull request, plus the test playbook on Ubuntu 24.04,
      and it is green on this PR.
   4. The README names the behaviour change, the supported versions and the needed collection.
@@ -78,10 +77,10 @@ Verified on 2026-12-24 in systemd containers of both systems, with ansible-core 
   and their defaults stay. `loop: "{{ mount_devices | flatten(levels=1) }}"` replaces `with_items`;
   the filter keeps a list of lists working, as `with_items` did. The task notifies the reload.
 - `handlers/main.yml` (new): two handlers that listen to one name, in this order.
-  1. Read the `service_mgr` fact. The role works today in a play with `gather_facts: false`, so it
-     cannot rely on facts being there.
-  2. `ansible.builtin.systemd_service` with `daemon_reload: true`, only when that fact is `systemd`.
-     A container or chroot without systemd is skipped instead of failing.
+  1. Check whether `/run/systemd/system` exists, systemd's own test for "is it running". It needs no
+     facts, so a play with `gather_facts: false` keeps working.
+  2. `ansible.builtin.systemd_service` with `daemon_reload: true`, only when it exists. A container
+     or chroot without a running systemd is skipped instead of failing.
 - `meta/main.yml`: `galaxy_tags` in place of `categories`; platforms Ubuntu `noble` and Debian
   `trixie`; `min_ansible_version: "2.16"`, the oldest version `ansible.posix` 2.2.2 accepts. Ansible
   enforces neither. No `role_name` or `namespace`: the Galaxy name stays as it is.
@@ -97,8 +96,9 @@ Verified on 2026-12-24 in systemd containers of both systems, with ansible-core 
 - `tests/inventory` sets `ansible_connection=local`, so the test needs no SSH to the machine itself.
 - `.ansible-lint` sets the `production` profile and strict mode, so a local run equals CI.
 - `.github/workflows/ci.yml` runs on `pull_request`, on `ubuntu-24.04`, with read-only permissions and
-  actions pinned by commit. One job, in order: install the two pinned packages, syntax check (fails on
-  `[DEPRECATION WARNING]`), lint, test playbook, test playbook again (fails unless `changed=0`).
+  actions pinned by commit. One job, in order: install the two pinned packages, syntax check, lint,
+  test playbook, test playbook again (fails unless `changed=0`), and a last step that fails when any
+  of that output holds `[DEPRECATION WARNING]`.
 
 ## Tests
 
@@ -111,8 +111,8 @@ and one `state: present` with `noauto,x-systemd.automount`. After the role it ch
 | Automount entry | its systemd automount unit is loaded | CI, both systems locally |
 | Second run | the recap says `changed=0` and `failed=0` | CI, both systems locally |
 | Changed options, `absent`, nested list | remounted, unmounted, accepted | both systems locally |
-| ansible-core 2.16 | the test playbook passes | Ubuntu 24.04 locally |
-| No systemd running | the role succeeds and skips the reload | Debian 13 locally |
+| ansible-core 2.16 | the test playbook passes | Ubuntu 24.04 locally; 2.16 lacks Python 3.13 support |
+| systemd installed as init but not running | the role succeeds and skips the reload | both systems locally |
 
 Revert check: without the notification the automount case fails. Seen on both systems with the
 scratch version.
@@ -124,8 +124,9 @@ The local runs use throwaway systemd containers; their commands and results go i
 - **No reload, only a README note:** automount entries stay dead until a reboot.
 - **A reload as a task in place of a handler:** it must run on `is changed`, which the linter rejects,
   and it repeats per use of the role in a play.
-- **`service_mgr | default('')` without reading the fact:** it silently skips the reload in a play
-  without facts.
+- **The `service_mgr` fact in place of the `/run/systemd/system` check:** it says `systemd` when
+  systemd is only installed, and the reload then fails (reproduced in a container). In a play without
+  facts it is undefined.
 - **A Debian 13 job in CI:** it needs a systemd container with extra rights, for a role in which
   nothing depends on the distribution.
 - **`src` and `fstype` optional for `state: absent`:** useful, but no OS change forces it.
@@ -133,12 +134,13 @@ The local runs use throwaway systemd containers; their commands and results go i
 
 ## Risks
 
-- **The reload runs at the end of the play's roles, not at once.** A later role in the same play that
-  needs an automount unit still has to flush handlers itself. The README says so.
+- **The reload runs after the play's roles and tasks, not at once.** A later role, or a task under
+  `tasks`, that needs an automount unit has to flush handlers first (`meta: flush_handlers`). The
+  README says so.
 - **States that always report a change** (`remounted`, `ephemeral`) reload systemd on each run. A
   reload restarts no service.
 - **The test changes the machine it runs on.** The README says to use a disposable one; GitHub's
   machine is.
 - **Python's own notice.** ansible-core prints a `CryptographyDeprecationWarning` about its own SSH
-  code with the newest `cryptography`. It does not come from the role and does not count under Done
-  when 2.
+  code with the newest `cryptography`. CI will show it. Hiding it, or pinning an older
+  `cryptography`, would only quiet the log.

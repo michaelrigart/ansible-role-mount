@@ -36,7 +36,7 @@ therefore runs a daemon reload, if systemd is running on the host.
 
 The reload is a handler, so it runs after the roles and tasks of the play. It makes a new automount
 (`x-systemd.automount`) known to systemd but does not start it; the next boot does. To use one
-earlier, for example for `/mnt/files`:
+that has `state: present` earlier, for example for `/mnt/files`:
 
 ```yaml
 - name: Reload systemd now

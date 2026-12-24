@@ -1,6 +1,6 @@
 # Bring the mount role up to date with current Ansible
 
-**Status:** In progress
+**Status:** Implemented in https://github.com/michaelrigart/ansible-role-mount/pull/5
 **Sign-off:** Michael, 2026-12-24: "I follow your recommendations", asked with the exception for
 Python's `CryptographyDeprecationWarning`
 **Size:** about 110 lines of non-test code (added plus deleted), plus about 35 lines of test

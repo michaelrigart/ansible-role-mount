@@ -3,7 +3,7 @@
 > **For agentic workers:** the tasks are small and build on each other, so the line's own session
 > does them in order (superpowers:executing-plans). Steps use checkbox (`- [ ]`) syntax.
 
-**Status:** In progress
+**Status:** Completed in https://github.com/michaelrigart/ansible-role-mount/pull/5. Do not run it again.
 
 **Goal:** Current Ansible syntax, a systemd reload after a change, a test that really mounts, and CI.
 
@@ -91,9 +91,9 @@ RUN python3 -m venv /opt/ansible216 \
 **Interfaces:** produces the role name `mount` for the test playbook, and the commands
 `ansible-playbook -i tests/inventory tests/test.yml [--syntax-check]`, which Task 3 runs.
 
-- [ ] **Step 1: Make the test load this checkout.** Add the link. `tests/inventory` becomes
+- [x] **Step 1: Make the test load this checkout.** Add the link. `tests/inventory` becomes
   `localhost ansible_connection=local`.
-- [ ] **Step 2: Write the failing test.** `tests/test.yml`: a named play on `all`, `become: true`,
+- [x] **Step 2: Write the failing test.** `tests/test.yml`: a named play on `all`, `become: true`,
   `gather_facts: false`, role `mount`, with these entries and checks:
 
 ```yaml
@@ -119,19 +119,19 @@ RUN python3 -m venv /opt/ansible216 \
           - automount.status.LoadState == 'loaded'
 ```
 
-- [ ] **Step 3: See it fail** in a new container per system. Expected: the mounted entry is right, and the assert
+- [x] **Step 3: See it fail** in a new container per system. Expected: the mounted entry is right, and the assert
   fails on `automount.status.LoadState == 'loaded'`.
-- [ ] **Step 4: Write the task.** `tasks/main.yml`: `ansible.posix.mount` with `path`, `src`,
+- [x] **Step 4: Write the task.** `tasks/main.yml`: `ansible.posix.mount` with `path`, `src`,
   `fstype`, `opts`, `state`, `dump`, `passno`, `fstab` from the item, defaults as in Global
   Constraints; `loop: "{{ mount_devices | flatten(levels=1) }}"`; `notify: Reload systemd`.
-- [ ] **Step 5: Write the handlers.** `handlers/main.yml`, both with `listen: Reload systemd`, in this
+- [x] **Step 5: Write the handlers.** `handlers/main.yml`, both with `listen: Reload systemd`, in this
   order: `ansible.builtin.stat` on `/run/systemd/system`, registered as `mount_systemd_running`; then
   `ansible.builtin.systemd_service` with `daemon_reload: true`,
   `when: mount_systemd_running.stat.exists`.
-- [ ] **Step 6: Run every case of the local run** in new containers. Expected: all pass.
-- [ ] **Step 7: Revert check.** In new containers, on a copy without the `notify` line, Step 3's failure
+- [x] **Step 6: Run every case of the local run** in new containers. Expected: all pass.
+- [x] **Step 7: Revert check.** In new containers, on a copy without the `notify` line, Step 3's failure
   returns.
-- [ ] **Step 8: Commit** `Use current module names and reload systemd after a change`.
+- [x] **Step 8: Commit** `Use current module names and reload systemd after a change`.
 
 ### Task 2: Metadata, linter and README
 
@@ -141,13 +141,13 @@ RUN python3 -m venv /opt/ansible216 \
 
 **Interfaces:** produces `.ansible-lint`, so that Task 3 runs plain `ansible-lint`.
 
-- [ ] **Step 1: Add `.ansible-lint`:** `profile: production`, `strict: true`, `offline: true`.
-- [ ] **Step 2: See `ansible-lint` fail** on `meta/main.yml` and `defaults/main.yml` only.
-- [ ] **Step 3: Fix the metadata.** `meta/main.yml`: `galaxy_tags: [system]` as a block list in place
+- [x] **Step 1: Add `.ansible-lint`:** `profile: production`, `strict: true`, `offline: true`.
+- [x] **Step 2: See `ansible-lint` fail** on `meta/main.yml` and `defaults/main.yml` only.
+- [x] **Step 3: Fix the metadata.** `meta/main.yml`: `galaxy_tags: [system]` as a block list in place
   of `categories`; `min_ansible_version: "2.16"`; platforms Ubuntu `noble` and Debian `trixie`.
   `defaults/main.yml`: no blank line after `---`, a newline at the end.
-- [ ] **Step 4: Run `ansible-lint`.** Expected: exit 0, 0 failures, 0 warnings.
-- [ ] **Step 5: Update `README.md`.** Keep its headings and add:
+- [x] **Step 4: Run `ansible-lint`.** Expected: exit 0, 0 failures, 0 warnings.
+- [x] **Step 5: Update `README.md`.** Keep its headings and add:
   - **Requirements:** ansible-core 2.16.3 or later (older 2.16 releases crash while installing a role
     that holds the test link); tested on Ubuntu 24.04 and Debian 13; the
     `ansible.posix` collection, which the `ansible` package includes and `ansible-core` does not:
@@ -158,11 +158,11 @@ RUN python3 -m venv /opt/ansible216 \
   - **Tests:** the two `tests/test.yml` commands and `ansible-lint`; the test adds two mounts to
     `/etc/fstab`, so run it on a machine you can throw away.
   - The example play gets a name and block style; role name and variables as they are.
-- [ ] **Step 6: Check the install.** Stage everything, archive the staged tree (`git archive
+- [x] **Step 6: Check the install.** Stage everything, archive the staged tree (`git archive
   --prefix=role/ $(git write-tree)`), and install it with `ansible-galaxy role install -r <file with
   src: file://…>`, once with ansible 14.2.0 and once with ansible-core 2.16.3. Expected: exit 0 and
   the new `meta/main.yml` on both; on 14.2.0 `tests/roles/mount` still points to `../..`.
-- [ ] **Step 7: Commit** `Update the metadata and README and add the linter's settings`.
+- [x] **Step 7: Commit** `Update the metadata and README and add the linter's settings`.
 
 ### Task 3: CI
 
@@ -170,7 +170,7 @@ RUN python3 -m venv /opt/ansible216 \
 
 **Depends on:** Task 1 (its commands) and Task 2 (`.ansible-lint`).
 
-- [ ] **Step 1: Write the workflow.** Name `CI`; on `pull_request`; `permissions: contents: read`;
+- [x] **Step 1: Write the workflow.** Name `CI`; on `pull_request`; `permissions: contents: read`;
   `defaults.run.shell: bash` (which sets `pipefail`); one job on `ubuntu-24.04`. Steps: checkout with
   `persist-credentials: false`; setup-python with `python-version: "3.13"`; `pip install` of the two
   pins; then, each with `2>&1 | tee -a "$RUNNER_TEMP/output.log"`, because Ansible writes its warnings
@@ -182,17 +182,16 @@ RUN python3 -m venv /opt/ansible216 \
      that file
 
   and a last step: `! grep -F '[DEPRECATION WARNING]' "$RUNNER_TEMP/output.log"`.
-- [ ] **Step 2: Lint it.** Expected: exit 0. This checks the file's layout only: `ansible-lint` accepts a
+- [x] **Step 2: Lint it.** Expected: exit 0. This checks the file's layout only: `ansible-lint` accepts a
   misspelled workflow key. The proof that the workflow works is its green run on the PR. If Actions
   cannot run there, the PR says that the workflow is untested.
-- [ ] **Step 3: Check that the last step can fail.** In a container, run a scratch play that uses a
+- [x] **Step 3: Check that the last step can fail.** In a container, run a scratch play that uses a
   deprecated feature through the same `2>&1 | tee -a` and `grep`. Expected: the play exits 0 and the
   `grep` line exits 1.
-- [ ] **Step 4: Commit** `Run the syntax check, linter and role on every pull request`.
+- [x] **Step 4: Commit** `Run the syntax check, linter and role on every pull request`.
 
 ### Finish
 
-- [ ] The full local run, the syntax check and `ansible-lint` on the final commit; the final branch
+- [x] The full local run, the syntax check and `ansible-lint` on the final commit; the final branch
   review and the pre-merge review; the PR, with the local runs' commands and results; CI green on it.
-  Set the spec to `Implemented` and mark this
-  plan completed, both citing the PR.
+  Set the spec to `Implemented` and mark this plan completed, both citing the PR.

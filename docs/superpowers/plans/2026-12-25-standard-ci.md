@@ -29,6 +29,8 @@ in `michaelrigart/ansible-role-aliases`, step 3
   `cryptography==50.0.2`. No other dependency.
 - `tasks`, `handlers` and `defaults` do not change. A fault in the role itself is parked for Michael.
 - Nothing in this plan pushes a tag.
+- No more container tests on a local machine (Michael, 2026-12-25). The runs in Task 2 were done before
+  that; from now on CI on the pull request runs both images.
 
 ## Task 1: The shared files
 

@@ -1,5 +1,6 @@
 ---
 galaxy_info:
+  namespace: michaelrigart
   author: Michaël Rigart
   description: An ansible role for mounting devices
   company: Netronix.be

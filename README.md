@@ -55,7 +55,7 @@ Example Playbook
 - name: Mount the devices
   hosts: servers
   roles:
-    - role: MichaelRigart.mount
+    - role: michaelrigart.mount
       become: true
 ```
 
@@ -68,7 +68,7 @@ The first command runs the role in throwaway containers and needs Docker 28 or l
 
 ```shell
 tests/run.sh debian:13   # or ubuntu:24.04
-ansible-lint
+tests/lint.sh
 ```
 
 License

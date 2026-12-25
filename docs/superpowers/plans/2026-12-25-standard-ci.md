@@ -8,7 +8,7 @@
 **Spec:** [One standard CI and Galaxy release for the 26 roles](https://github.com/michaelrigart/ansible-role-aliases/blob/609a894b6ab9e0be755699931f11b58093425dab/docs/superpowers/specs/2026-12-25-standard-ci-design.md)
 in `michaelrigart/ansible-role-aliases`, step 3
 
-**Status:** In progress
+**Status:** Implemented by the pull request from `feat/standard-ci`; Task 4 runs on that pull request
 
 ## What is special here
 
@@ -36,12 +36,12 @@ in `michaelrigart/ansible-role-aliases`, step 3
 
 **Files:** copy `.github/workflows/ci.yml` and `tests/lint.sh`; modify `tests/requirements.txt`
 
-- [ ] **Step 1:** Copy the files from aliases and set the four pins.
-- [ ] **Step 2:** The git blob ids of the three shared files equal those in aliases, and `tests/lint.sh`
+- [x] **Step 1:** Copy the files from aliases and set the four pins.
+- [x] **Step 2:** The git blob ids of the three shared files equal those in aliases, and `tests/lint.sh`
   is executable.
-- [ ] **Step 3:** `tests/lint.sh` exits 0. With an unknown play key in a new `tests/broken.yml` it exits
+- [x] **Step 3:** `tests/lint.sh` exits 0. With an unknown play key in a new `tests/broken.yml` it exits
   non-zero. Remove that file.
-- [ ] **Step 4:** Commit: `Run the standard CI and publish from a version tag`
+- [x] **Step 4:** Commit: `Run the standard CI and publish from a version tag`
 
 ## Task 2: The test script
 
@@ -49,13 +49,13 @@ in `michaelrigart/ansible-role-aliases`, step 3
 
 **Files:** modify `tests/run.sh`
 
-- [ ] **Step 1:** Name both containers `mount-role-test-…`, unique per run.
-- [ ] **Step 2:** `tests/run.sh ubuntu:24.04` and `tests/run.sh debian:13`, one after the other, each
+- [x] **Step 1:** Name both containers `mount-role-test-…`, unique per run.
+- [x] **Step 2:** `tests/run.sh ubuntu:24.04` and `tests/run.sh debian:13`, one after the other, each
   print `all passed` twice and exit 0. No container is left behind.
-- [ ] **Step 3:** Break one assertion of the cases with systemd, then one of the case without: each time
+- [x] **Step 3:** Break one assertion of the cases with systemd, then one of the case without: each time
   `tests/run.sh` exits non-zero with that `FAIL` line and leaves no container. Restore them. Without an
   argument it prints the usage and exits non-zero.
-- [ ] **Step 4:** Commit: `Name the test containers after the role`
+- [x] **Step 4:** Commit: `Name the test containers after the role`
 
 ## Task 3: Metadata and README
 
@@ -63,18 +63,18 @@ in `michaelrigart/ansible-role-aliases`, step 3
 
 **Files:** modify `meta/main.yml`, `README.md`
 
-- [ ] **Step 1:** Add `namespace: michaelrigart` as the first key of `galaxy_info`. In the README use
+- [x] **Step 1:** Add `namespace: michaelrigart` as the first key of `galaxy_info`. In the README use
   `michaelrigart.mount` in the example and `tests/lint.sh` as the lint command.
-- [ ] **Step 2:** Galaxy's importer 0.4.45, in scratch, loads the role: name `mount`, namespace
+- [x] **Step 2:** Galaxy's importer 0.4.45, in scratch, loads the role: name `mount`, namespace
   `michaelrigart`, no error. `MichaelRigart.` appears nowhere in `README.md`, `meta` or `tests`.
-- [ ] **Step 3:** `tests/lint.sh` passes.
-- [ ] **Step 4:** Commit: `Publish under the michaelrigart namespace`
+- [x] **Step 3:** `tests/lint.sh` passes.
+- [x] **Step 4:** Commit: `Publish under the michaelrigart namespace`
 
 ## Task 4: On GitHub
 
 **Depends on:** Tasks 1 to 3, the final review and Codex's approval
 
-- [ ] **Step 1:** Compare the shared files with aliases again before the pre-merge review.
+- [x] **Step 1:** Compare the shared files with aliases again before the pre-merge review.
 - [ ] **Step 2:** Push the branch and open the PR with the table below and a link to the spec. `lint`, both
   `role` jobs and `ci` are green; `publish` is skipped.
 - [ ] **Step 3:** The PR stays on hold until aliases `v1.0.0` is published and the shared files still
